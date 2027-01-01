@@ -1,25 +1,53 @@
-name: Build Mini-Art Windows Installer
+name: Build Mini-Art Portable for Windows
+
 on:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Python dependencies
+
+      - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Build standalone EXE
+
+      - name: Build standalone Windows application
         run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name "Mini-Art by Daryl" mini_art.py
-      - name: Install Inno Setup
-        run: choco install innosetup --yes --no-progress
-      - name: Build Windows installer
-        shell: cmd
-        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\Mini-Art-Setup.iss'
-      - name: Upload installer
+
+      - name: Package portable application
+        shell: pwsh
+        run: |
+          $package = "Mini-Art-Portable"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item "dist/Mini-Art by Daryl.exe" "$package/Mini-Art by Daryl.exe"
+          @"
+          MINI-ART BY DARYL 2.0 — PORTABLE WINDOWS-VERSIE
+
+          Gebruik:
+          1. Pak de volledige ZIP uit naar een map op je computer.
+          2. Start 'Mini-Art by Daryl.exe' met een dubbelklik.
+          3. Je kunt desgewenst zelf een snelkoppeling naar dit bestand op je bureaublad maken.
+
+          De applicatie hoeft niet geïnstalleerd te worden.
+          Zelf opgeslagen presets worden in je gebruikersprofiel bewaard.
+
+          Let op:
+          Deze zelfgebouwde applicatie is momenteel niet digitaal ondertekend.
+          Windows Smart App Control kan het programma daarom nog steeds blokkeren.
+          Een portable ZIP of losse EXE omzeilt Smart App Control niet.
+          "@ | Set-Content -Path "$package/LEESMIJ.txt" -Encoding UTF8
+          Compress-Archive -Path "$package/*" -DestinationPath "Mini-Art-by-Daryl-Portable.zip" -Force
+
+      - name: Upload portable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Mini-Art-by-Daryl-Setup-2.0
-          path: installer\Output\Mini-Art-by-Daryl-Setup-2.0.exe
+          name: Mini-Art-by-Daryl-Portable
+          path: Mini-Art-by-Daryl-Portable.zip
+          if-no-files-found: error
